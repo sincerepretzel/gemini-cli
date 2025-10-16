@@ -13,6 +13,7 @@ import {
   isNodeError,
   unescapePath,
 } from '@google/gemini-cli-core';
+import { lookup } from 'mime-types';
 import type { HistoryItem, IndividualToolCallDisplay } from '../types.js';
 import { ToolCallStatus } from '../types.js';
 import type { UseHistoryManagerReturn } from './useHistoryManager.js';
@@ -431,10 +432,21 @@ export async function handleAtCommand({
           if (match) {
             const filePathSpecInContent = match[1]; // This is a resolved pathSpec
             const fileActualContent = match[2].trim();
-            processedQueryParts.push({
-              text: `\nContent from @${filePathSpecInContent}:\n`,
-            });
-            processedQueryParts.push({ text: fileActualContent });
+            const mimeType = lookup(filePathSpecInContent) || 'text/plain';
+            if (mimeType.startsWith('audio/')) {
+              const audioData = await fs.readFile(filePathSpecInContent);
+              processedQueryParts.push({
+                inlineData: {
+                  mimeType,
+                  data: audioData.toString('base64'),
+                },
+              });
+            } else {
+              processedQueryParts.push({
+                text: `\nContent from @${filePathSpecInContent}:\n`,
+              });
+              processedQueryParts.push({ text: fileActualContent });
+            }
           } else {
             processedQueryParts.push({ text: part });
           }
